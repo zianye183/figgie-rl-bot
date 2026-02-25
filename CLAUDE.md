@@ -93,6 +93,15 @@ results = run_round(
 - **4 players only**: Fixed player count simplifies state representation.
 - **Discrete prices**: Integer prices in range $1–$50.
 
+## Engine Conventions
+
+- **Sentinel values**: `-1` in bids/asks arrays means "no quote"
+- **Immutability**: `GameState` is a dataclass (not frozen) — immutability enforced by `.copy()` in `step()`. Never mutate state in-place.
+- **Agent interface**: `def agent(observation: dict, player_id: int) -> Action`
+- **Invalid actions**: `step()` raises `ValueError`; `run_round()` silently converts to PASS
+- **Trade log format**: `trades[i] = [buyer, seller, suit, price]`
+- **Design doc**: See [docs/engine-design.md](docs/engine-design.md) for full architecture
+
 ## Development Phases
 
 1. **Game engine** — implement Figgie rules as a Gym-compatible environment
