@@ -109,3 +109,38 @@ def step(state: GameState, action: Action) -> GameState:
         trades=trades,
         trade_count=trade_count,
     )
+
+
+def score_round(state: GameState) -> tuple[int, ...]:
+    """Compute end-of-round payouts for each player.
+
+    Returns tuple of 4 ints: payout from pot for each player.
+    Does NOT include cash from trading — just pot distribution.
+    """
+    goal = state.goal_suit
+    goal_cards = tuple(int(state.hands[p, goal]) for p in range(NUM_PLAYERS))
+
+    # Bonus: $10 per goal suit card
+    bonuses = tuple(cards * 10 for cards in goal_cards)
+    bonus_total = sum(bonuses)
+    remainder = state.pot - bonus_total
+
+    max_cards = max(goal_cards)
+    if max_cards == 0:
+        per_player = state.pot // NUM_PLAYERS
+        leftover = state.pot - per_player * NUM_PLAYERS
+        payouts = [per_player] * NUM_PLAYERS
+        payouts[0] += leftover
+        return tuple(payouts)
+
+    winners = [p for p in range(NUM_PLAYERS) if goal_cards[p] == max_cards]
+    remainder_each = remainder // len(winners)
+    leftover = remainder - remainder_each * len(winners)
+
+    payouts = list(bonuses)
+    for p in winners:
+        payouts[p] += remainder_each
+    if leftover > 0:
+        payouts[winners[0]] += leftover
+
+    return tuple(payouts)
