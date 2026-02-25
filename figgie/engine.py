@@ -1,13 +1,18 @@
 """Core game engine for Figgie — step function and trade execution."""
 
+from typing import Any, Callable
+
 import numpy as np
 
-from figgie.actions import Action, validate_action, _best_ask_from_others, _best_bid_from_others
+from figgie.actions import Action, validate_action, PASS_ACTION, _best_ask_from_others, _best_bid_from_others
 from figgie.constants import (
     ACTION_PASS, ACTION_BID, ACTION_ASK, ACTION_BUY, ACTION_SELL,
     NUM_PLAYERS,
 )
-from figgie.state import GameState
+from figgie.observation import get_observation
+from figgie.state import GameState, create_initial_state
+
+AgentFn = Callable[[dict[str, Any], int], Action]
 
 
 def _find_best_asker(state: GameState, buyer: int, suit: int) -> tuple[int, int]:
@@ -144,3 +149,45 @@ def score_round(state: GameState) -> tuple[int, ...]:
         payouts[winners[0]] += leftover
 
     return tuple(payouts)
+
+
+def run_round(
+    agents: list[AgentFn],
+    max_actions: int,
+    rng: np.random.Generator,
+) -> dict[str, Any]:
+    """Run a complete Figgie round.
+
+    Args:
+        agents: List of 4 agent functions. Each takes (observation, player_id)
+                and returns an Action.
+        max_actions: Total number of actions before round ends.
+        rng: NumPy random generator for reproducibility.
+
+    Returns:
+        Dict with keys: payouts, final_cash, actions_taken, trade_count, final_state
+    """
+    state = create_initial_state(rng)
+
+    for _ in range(max_actions):
+        player = state.current_player
+        obs = get_observation(state, player)
+        action = agents[player](obs, player)
+
+        if not validate_action(state, player, action):
+            action = PASS_ACTION
+
+        state = step(state, action)
+
+    payouts = score_round(state)
+    final_cash = tuple(
+        int(state.cash[p]) + payouts[p] for p in range(NUM_PLAYERS)
+    )
+
+    return {
+        "payouts": payouts,
+        "final_cash": final_cash,
+        "actions_taken": state.actions_taken,
+        "trade_count": state.trade_count,
+        "final_state": state,
+    }
